@@ -213,7 +213,8 @@ export default function SecretShieldPage() {
   const { currentProject } = useSidebarProject();
   const projectId = currentProject?.id ?? null;
 
-  const { data: stats, isLoading: statsLoading } = useSecretShieldStats(projectId, 14);
+  const [lookbackDays, setLookbackDays] = useState(30);
+  const { data: stats, isLoading: statsLoading } = useSecretShieldStats(projectId, lookbackDays);
   const [page, setPage] = useState(1);
   const [filterType, setFilterType] = useState("");
   const [filterAction, setFilterAction] = useState("");
@@ -292,6 +293,19 @@ export default function SecretShieldPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <select
+            value={lookbackDays}
+            onChange={(e) => {
+              setLookbackDays(Number(e.target.value));
+              setPage(1);
+            }}
+            className="h-8 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground outline-none focus:ring-1 focus:ring-ring select-none"
+          >
+            <option value={7}>Last 7 days</option>
+            <option value={14}>Last 14 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </select>
           {currentProject?.secretShieldEnabled ? (
             <div className="flex items-center gap-1.5 rounded-full border border-green-500/30 bg-green-500/10 px-2.5 py-1 text-xs font-medium text-green-400">
               <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
@@ -379,21 +393,21 @@ export default function SecretShieldPage() {
               <CardTitle className="flex items-center gap-2 text-sm">
                 <Activity className="h-4 w-4 text-rose-400" /> Threat Exposure Trend
               </CardTitle>
-              <CardDescription className="text-xs">Exposed secrets intercepted per calendar day (last 14 days)</CardDescription>
+              <CardDescription className="text-xs">Exposed secrets intercepted per calendar day (last {lookbackDays} days)</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col pt-4 min-h-[350px]">
               {statsLoading ? (
                 <div className="flex flex-1 items-end gap-1">
-                  {Array.from({ length: 14 }).map((_, i) => <Skeleton key={i} className="flex-1" style={{ height: `${20 + Math.random() * 60}%` }} />)}
+                  {Array.from({ length: Math.min(lookbackDays, 30) }).map((_, i) => <Skeleton key={i} className="flex-1" style={{ height: `${20 + Math.random() * 60}%` }} />)}
                 </div>
               ) : totalSecrets === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
                   <ShieldCheck className="h-10 w-10 opacity-30 text-green-400" />
-                  <p className="text-sm font-medium">No secrets exposed in the last 14 days</p>
+                  <p className="text-sm font-medium">No secrets exposed in the last {lookbackDays} days</p>
                   <p className="text-xs opacity-60">Clean logs, your API parameters look safe!</p>
                 </div>
               ) : (
-                <SecretShieldChart data={stats?.dailyTrend ?? []} days={14} />
+                <SecretShieldChart data={stats?.dailyTrend ?? []} days={lookbackDays} />
               )}
             </CardContent>
           </Card>
