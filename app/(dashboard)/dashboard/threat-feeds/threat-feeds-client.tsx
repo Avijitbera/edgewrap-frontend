@@ -262,7 +262,7 @@ export default function ThreatFeedsClient() {
   const { currentProject } = useSidebarProject();
   const projectId = currentProject?.id ?? null;
 
-  const { data: subData } = useSubscription();
+  const { data: subData, isLoading: subLoading } = useSubscription();
   const plan = subData?.plan;
   const threatFeedsEnabled = plan?.threatFeedsEnabled ?? false;
   const customThreatFeedsEnabled = plan?.customThreatFeedsEnabled ?? false;
@@ -326,6 +326,15 @@ export default function ThreatFeedsClient() {
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground p-6">
         <ShieldAlert className="h-12 w-12 opacity-20" />
         <p className="text-sm">Select a project to view Threat Feeds.</p>
+      </div>
+    );
+  }
+
+  if (subLoading) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center p-6 gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <p className="text-xs text-muted-foreground">Verifying security subscription...</p>
       </div>
     );
   }
