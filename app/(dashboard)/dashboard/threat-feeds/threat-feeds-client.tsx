@@ -307,7 +307,7 @@ export default function ThreatFeedsClient() {
 
   const activeFeedsCount = feeds ? feeds.filter(f => f.isEnabled).length : 0;
   const totalFeedsCount = feeds ? feeds.length : 0;
-  const isActive = activeFeedsCount > 0;
+  const isActive = !!currentProject?.threatFeedsEnabled;
 
   const lastSyncTime = useMemo(() => {
     if (!feeds || feeds.length === 0) return null;

@@ -546,7 +546,7 @@ export default function IpReputationClient() {
     );
   }
 
-  const isMatrixActive = rules && rules.length > 0;
+  const isMatrixActive = !!currentProject?.threatFeedsEnabled && rules && rules.length > 0;
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto">
