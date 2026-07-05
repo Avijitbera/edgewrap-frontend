@@ -696,6 +696,14 @@ export default function SandboxClient() {
                     <Skeleton key={i} className="flex-1" style={{ height: `${20 + Math.random() * 60}%` }} />
                   ))}
                 </div>
+              ) : !isEngineActive ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
+                  <AlertTriangle className="h-10 w-10 opacity-20 text-yellow-500" />
+                  <p className="text-sm font-medium">Mock Engine Inactive</p>
+                  <p className="text-xs opacity-60 text-center max-w-xs">
+                    Configure and activate at least one sandbox session path pattern to begin virtualizing mock request flows at the edge.
+                  </p>
+                </div>
               ) : (
                 <SandboxTrendChart data={chartData} />
               )}
