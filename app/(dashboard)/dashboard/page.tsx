@@ -376,6 +376,32 @@ export default function OverviewPage() {
     };
   }, [usage, projectId, analyticsSummary]);
 
+  const billingTotals = useMemo(() => {
+    if (projectId && usage?.projects) {
+      const match = usage.projects.find((p) => p.projectId === projectId);
+      if (match) {
+        return {
+          totalRequests: match.totalRequests ?? 0,
+          paygRequests: match.paygRequests ?? 0,
+          totalBandwidthBytes: match.totalBandwidthBytes ?? 0,
+          aiTotalCalls: match.aiTotalCalls ?? 0,
+          paygCostUsd: match.paygCostUsd ?? 0,
+          cacheHits: match.cacheHits ?? 0,
+          cacheMisses: match.cacheMisses ?? 0,
+        };
+      }
+    }
+    return usage?.totals ?? {
+      totalRequests: 0,
+      paygRequests: 0,
+      totalBandwidthBytes: 0,
+      aiTotalCalls: 0,
+      paygCostUsd: 0,
+      cacheHits: 0,
+      cacheMisses: 0,
+    };
+  }, [usage, projectId]);
+
   const statsLoading = usageLoading || (!!projectId && analyticsLoading);
   const periodEnd = usage?.periodEnd;
   const freeUsed = usage?.freeRequestsUsed ?? 0;
@@ -561,14 +587,14 @@ export default function OverviewPage() {
                       <div className="flex flex-col gap-1">
                         <p className="text-xs font-medium text-muted-foreground">Total Requests</p>
                         <UsageBar
-                          used={usage?.totals?.totalRequests ?? 0}
+                          used={billingTotals?.totalRequests ?? 0}
                           limit={plan ? plan.requestsPerMonthLimit : freeLimit}
                         />
                       </div>
                       <div className="flex flex-col gap-1">
                         <p className="text-xs font-medium text-muted-foreground">Bandwidth</p>
                         <UsageBar
-                          used={(usage?.totals?.totalBandwidthBytes ?? 0) / (1024 * 1024 * 1024)}
+                          used={(billingTotals?.totalBandwidthBytes ?? 0) / (1024 * 1024 * 1024)}
                           limit={plan ? plan.bandwidthGbLimit : 1}
                           suffix=" GB"
                         />
@@ -576,7 +602,7 @@ export default function OverviewPage() {
                       <div className="flex flex-col gap-1">
                         <p className="text-xs font-medium text-muted-foreground">AI Calls</p>
                         <UsageBar
-                          used={usage?.totals?.aiTotalCalls ?? 0}
+                          used={billingTotals?.aiTotalCalls ?? 0}
                           limit={plan ? (plan.id === "pro" ? 50000 : plan.id === "team" ? 250000 : plan.id === "enterprise" || plan.id.startsWith("enterprise_") ? 9999999 : null) : 0}
                         />
                       </div>
@@ -584,7 +610,7 @@ export default function OverviewPage() {
                         <p className="text-xs font-medium text-muted-foreground">PAYG Cost</p>
                         <div className="flex items-center justify-between text-xs mt-1">
                           <span className="font-mono font-semibold text-foreground">
-                            {formatCurrency(usage?.totals?.paygCostUsd ?? 0)}
+                            {formatCurrency(billingTotals?.paygCostUsd ?? 0)}
                           </span>
                           <span className="text-muted-foreground">this month</span>
                         </div>
