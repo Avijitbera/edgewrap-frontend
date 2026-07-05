@@ -63,20 +63,22 @@ export function Sidebar({ children }: SidebarProps) {
           {/* Logo + collapse toggle */}
           <div
             className={cn(
-              "flex h-14 shrink-0 items-center border-b border-sidebar-border px-2",
-              collapsed ? "justify-center" : "justify-between"
+              "flex shrink-0 border-b border-sidebar-border px-2 transition-all duration-200 ease-in-out",
+              collapsed
+                ? "flex-col py-3 items-center justify-center gap-3 h-auto"
+                : "h-14 items-center justify-between"
             )}
           >
             {collapsed ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Link href="/dashboard" className="flex h-8 w-8 items-center justify-center rounded-md">
+                  <Link href="/dashboard" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
                     <Image
                       src="/logo.png"
                       alt="EdgeWrap"
                       width={28}
                       height={28}
-                      className="rounded"
+                      className="rounded shrink-0"
                       priority
                     />
                   </Link>
@@ -85,13 +87,13 @@ export function Sidebar({ children }: SidebarProps) {
               </Tooltip>
             ) : (
               <>
-                <Link href="/dashboard" className="flex items-center gap-2">
+                <Link href="/dashboard" className="flex shrink-0 items-center gap-2">
                   <Image
                     src="/logo.png"
                     alt="EdgeWrap"
                     width={28}
                     height={28}
-                    className="rounded"
+                    className="rounded shrink-0"
                     priority
                   />
                   <span className="text-sm font-semibold tracking-tight">
@@ -109,7 +111,7 @@ export function Sidebar({ children }: SidebarProps) {
                   variant="ghost"
                   size="sm"
                   onClick={() => setCollapsed((c) => !c)}
-                  className={cn("h-7 w-7 p-0", collapsed && "mt-0")}
+                  className={cn("h-7 w-7 p-0 shrink-0", collapsed && "mt-0")}
                   aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                 >
                   {collapsed ? (

@@ -52,6 +52,7 @@ import {
   type Invoice,
 } from "@/lib/queries/billing";
 import { useWafStats } from "@/lib/queries/waf";
+import { useAnalyticsSummary } from "@/lib/queries/analytics";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -340,6 +341,7 @@ export default function OverviewPage() {
   const { data: usage, isLoading: usageLoading } = useUsage();
   const { data: invoices, isLoading: invoicesLoading } = useInvoices();
   const { data: wafStats, isLoading: wafStatsLoading } = useWafStats(projectId, 14);
+  const { data: analyticsSummary, isLoading: analyticsLoading } = useAnalyticsSummary(projectId, "30d");
 
   const billingPortal = useBillingPortal();
 
@@ -347,20 +349,22 @@ export default function OverviewPage() {
   const plan = subData?.plan ?? null;
 
   const totals = useMemo(() => {
-    if (projectId && usage?.projects) {
-      const match = usage.projects.find((p) => p.projectId === projectId);
-      if (match) {
-        return {
-          totalRequests: match.totalRequests ?? 0,
-          paygRequests: match.paygRequests ?? 0,
-          totalBandwidthBytes: match.totalBandwidthBytes ?? 0,
-          aiTotalCalls: match.aiTotalCalls ?? 0,
-          paygCostUsd: match.paygCostUsd ?? 0,
-          cacheHits: match.cacheHits ?? 0,
-          cacheMisses: match.cacheMisses ?? 0,
-        };
-      }
+    const billingMatch = projectId && usage?.projects
+      ? usage.projects.find((p) => p.projectId === projectId)
+      : null;
+
+    if (projectId && analyticsSummary) {
+      return {
+        totalRequests: analyticsSummary.monthly?.totalRequests ?? analyticsSummary.requests?.total ?? 0,
+        paygRequests: billingMatch?.paygRequests ?? 0,
+        totalBandwidthBytes: analyticsSummary.monthly?.totalBandwidth ?? analyticsSummary.requests?.totalBandwidth ?? 0,
+        aiTotalCalls: analyticsSummary.sandboxCalls ?? 0,
+        paygCostUsd: billingMatch?.paygCostUsd ?? 0,
+        cacheHits: analyticsSummary.cache?.hits ?? 0,
+        cacheMisses: analyticsSummary.cache?.misses ?? 0,
+      };
     }
+
     return usage?.totals ?? {
       totalRequests: 0,
       paygRequests: 0,
@@ -370,7 +374,9 @@ export default function OverviewPage() {
       cacheHits: 0,
       cacheMisses: 0,
     };
-  }, [usage, projectId]);
+  }, [usage, projectId, analyticsSummary]);
+
+  const statsLoading = usageLoading || (!!projectId && analyticsLoading);
   const periodEnd = usage?.periodEnd;
   const freeUsed = usage?.freeRequestsUsed ?? 0;
   const freeLimit = usage?.freeRequestsLimit ?? 20_000;
@@ -391,6 +397,7 @@ export default function OverviewPage() {
     const map = new Map((wafStats?.dailyTrend ?? []).map((d) => [d.day, d.total]));
     const result: Array<{ label: string; events: number }> = [];
     for (let i = 13; i >= 0; i--) {
+      // eslint-disable-next-line react-hooks/purity
       const d = new Date(Date.now() - i * 86400000);
       const key = d.toISOString().slice(0, 10);
       const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -471,7 +478,7 @@ export default function OverviewPage() {
             value={formatNumber(totals?.totalRequests ?? 0)}
             sub="this billing period"
             color="blue"
-            isLoading={usageLoading}
+            isLoading={statsLoading}
           />
           <StatCard
             icon={Zap}
@@ -479,7 +486,7 @@ export default function OverviewPage() {
             value={`${cacheHitRate.toFixed(1)}%`}
             sub={`${formatNumber(totals?.cacheHits ?? 0)} hits`}
             color="amber"
-            isLoading={usageLoading}
+            isLoading={statsLoading}
           />
           <StatCard
             icon={Database}
@@ -487,7 +494,7 @@ export default function OverviewPage() {
             value={formatBytes(totals?.totalBandwidthBytes ?? 0)}
             sub="transferred this month"
             color="cyan"
-            isLoading={usageLoading}
+            isLoading={statsLoading}
           />
           <StatCard
             icon={Cpu}
@@ -495,7 +502,7 @@ export default function OverviewPage() {
             value={formatNumber(totals?.aiTotalCalls ?? 0)}
             sub="ML inference calls"
             color="purple"
-            isLoading={usageLoading}
+            isLoading={statsLoading}
           />
           <StatCard
             icon={Shield}
@@ -537,7 +544,7 @@ export default function OverviewPage() {
                 </div>
               </CardHeader>
               <CardContent className="flex flex-col gap-5">
-                {usageLoading ? (
+                {statsLoading ? (
                   <div className="flex flex-col gap-4">
                     <Skeleton className="h-12 w-full" />
                     <Skeleton className="h-12 w-full" />
@@ -684,7 +691,7 @@ export default function OverviewPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {usageLoading ? (
+                  {statsLoading ? (
                     <Skeleton className="h-24 w-full" />
                   ) : (
                     <CacheDonut
