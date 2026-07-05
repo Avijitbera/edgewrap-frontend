@@ -696,7 +696,7 @@ export default function ThreatFeedsClient() {
                 {ranges.map(range => (
                   <div key={range.id} className="flex items-center justify-between px-6 py-3 hover:bg-muted/30 transition-colors text-xs">
                     <span className="font-mono text-foreground font-semibold text-sm">
-                      {range.cidr}
+                      {range.ipRange}
                     </span>
                     <span className="flex items-center gap-2 text-muted-foreground">
                       <span className="inline-flex h-1.5 w-1.5 rounded-full bg-blue-400" />

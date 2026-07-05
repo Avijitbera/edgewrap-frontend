@@ -98,7 +98,7 @@ export interface ThreatFeedPayload {
 export interface ThreatIpRange {
   id: string;
   feedId: string;
-  cidr: string;
+  ipRange: string;
   createdAt: string | number;
 }
 
