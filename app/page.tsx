@@ -2542,8 +2542,15 @@ export default function RootPage() {
       <header className="fixed top-0 z-50 w-full border-b border-white/8 backdrop-blur-md" style={{ background: "oklch(0.09 0 0 / 80%)" }}>
         <nav className="mx-auto flex h-14 max-w-7xl items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="relative h-7 w-7 transition-transform duration-300 group-hover:scale-110">
-              <Image src="/logo.png" alt="EdgeWrap logo" fill className="object-contain invert" />
+            <div className="transition-transform duration-300 group-hover:scale-110 shrink-0">
+              <Image
+                src="/logo.png"
+                alt="EdgeWrap logo"
+                width={28}
+                height={28}
+                className="rounded object-contain"
+                priority
+              />
             </div>
             <span className="text-sm font-semibold text-white tracking-tight">EdgeWrap</span>
           </Link>
@@ -3032,8 +3039,14 @@ export default function RootPage() {
         <footer className="border-t border-white/8 px-6 py-8" style={{ background: "oklch(0.09 0 0)" }}>
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-xs text-neutral-500 sm:flex-row">
             <div className="flex items-center gap-2">
-              <div className="relative h-5 w-5">
-                <Image src="/logo.png" alt="EdgeWrap" fill className="object-contain invert opacity-50" />
+              <div className="shrink-0">
+                <Image
+                  src="/logo.png"
+                  alt="EdgeWrap"
+                  width={20}
+                  height={20}
+                  className="rounded object-contain opacity-50"
+                />
               </div>
               <span>EdgeWrap — Edge API Platform</span>
             </div>
