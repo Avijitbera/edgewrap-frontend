@@ -346,7 +346,31 @@ export default function OverviewPage() {
   const subscription = subData?.subscription ?? null;
   const plan = subData?.plan ?? null;
 
-  const totals = usage?.totals;
+  const totals = useMemo(() => {
+    if (projectId && usage?.projects) {
+      const match = usage.projects.find((p) => p.projectId === projectId);
+      if (match) {
+        return {
+          totalRequests: match.totalRequests ?? 0,
+          paygRequests: match.paygRequests ?? 0,
+          totalBandwidthBytes: match.totalBandwidthBytes ?? 0,
+          aiTotalCalls: match.aiTotalCalls ?? 0,
+          paygCostUsd: match.paygCostUsd ?? 0,
+          cacheHits: match.cacheHits ?? 0,
+          cacheMisses: match.cacheMisses ?? 0,
+        };
+      }
+    }
+    return usage?.totals ?? {
+      totalRequests: 0,
+      paygRequests: 0,
+      totalBandwidthBytes: 0,
+      aiTotalCalls: 0,
+      paygCostUsd: 0,
+      cacheHits: 0,
+      cacheMisses: 0,
+    };
+  }, [usage, projectId]);
   const periodEnd = usage?.periodEnd;
   const freeUsed = usage?.freeRequestsUsed ?? 0;
   const freeLimit = usage?.freeRequestsLimit ?? 20_000;
