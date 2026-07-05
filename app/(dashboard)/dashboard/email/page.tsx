@@ -27,6 +27,8 @@ import {
   ChevronRight,
   ShieldOff,
   InboxIcon,
+  Pencil,
+  X,
 } from "lucide-react";
 import { useSidebarProject } from "@/components/layout/sidebar";
 import {
@@ -240,6 +242,33 @@ export default function EmailDeliverabilityPage() {
 
   const [inputDomain, setInputDomain] = useState("");
   const [logsPage, setLogsPage] = useState(1);
+
+  // Remove / change-domain UI state
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [changingDomain, setChangingDomain] = useState(false);
+  const [newDomain, setNewDomain] = useState("");
+
+  const handleDelete = async () => {
+    setDeleteError(null);
+    if (!confirm("Are you sure you want to remove this sending domain? All settings will be deleted.")) return;
+    try {
+      await deleteConfig.mutateAsync();
+    } catch (err: any) {
+      setDeleteError(err?.message ?? "Failed to remove domain. Please try again.");
+    }
+  };
+
+  const handleChangeDomain = async () => {
+    if (!newDomain.trim()) return;
+    setDeleteError(null);
+    try {
+      await updateConfig.mutateAsync({ domain: newDomain.trim() });
+      setChangingDomain(false);
+      setNewDomain("");
+    } catch (err: any) {
+      setDeleteError(err?.message ?? "Failed to update domain. Please try again.");
+    }
+  };
 
   // Simulation fields state
   const [simFields, setSimFields] = useState({
@@ -496,45 +525,91 @@ export default function EmailDeliverabilityPage() {
 
               {/* DNS Verification Panel */}
               <Card className="flex flex-col">
-                <CardHeader className="border-b pb-3 flex flex-row items-center justify-between space-y-0">
-                  <div>
+                <CardHeader className="border-b pb-3 space-y-0">
+                  <div className="flex flex-row items-center justify-between">
                     <CardTitle className="flex items-center gap-2 text-sm">
                       <Cpu className="h-4 w-4 text-indigo-400" /> DNS Configuration Checklist
                     </CardTitle>
-                    <CardDescription className="text-xs">
-                      Verify sending domain: <strong className="text-foreground">{config.domain}</strong>
-                    </CardDescription>
+                    <div className="flex gap-2">
+                      <Button
+                        id="email-check-records"
+                        variant="outline" size="sm"
+                        className="gap-1 text-xs h-7"
+                        disabled={checkDeliverability.isPending}
+                        onClick={() => checkDeliverability.mutate()}
+                      >
+                        {checkDeliverability.isPending ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        )}
+                        Verify Records
+                      </Button>
+                      <Button
+                        id="email-delete-config"
+                        variant="ghost" size="sm"
+                        className="gap-1 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 h-7"
+                        disabled={deleteConfig.isPending}
+                        onClick={handleDelete}
+                      >
+                        {deleteConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                        Remove
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      id="email-check-records"
-                      variant="outline" size="sm"
-                      className="gap-1 text-xs h-7.5"
-                      disabled={checkDeliverability.isPending}
-                      onClick={() => checkDeliverability.mutate()}
-                    >
-                      {checkDeliverability.isPending ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      )}
-                      Verify Records
-                    </Button>
-                    <Button
-                      id="email-delete-config"
-                      variant="ghost" size="sm"
-                      className="gap-1 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 h-7.5"
-                      disabled={deleteConfig.isPending}
-                      onClick={() => {
-                        if (confirm("Are you sure you want to remove this sending domain? All settings will be deleted.")) {
-                          deleteConfig.mutate();
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove
-                    </Button>
-                  </div>
+
+                  {/* Domain row — view or edit inline */}
+                  {changingDomain ? (
+                    <div className="flex items-center gap-2 mt-2">
+                      <Input
+                        id="change-domain-input"
+                        autoFocus
+                        placeholder="e.g. mail.yourcompany.com"
+                        value={newDomain}
+                        onChange={(e) => setNewDomain(e.target.value)}
+                        className="h-7 text-xs flex-1"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleChangeDomain();
+                          if (e.key === "Escape") { setChangingDomain(false); setNewDomain(""); }
+                        }}
+                      />
+                      <Button
+                        size="sm" className="h-7 text-xs px-3 bg-indigo-600 hover:bg-indigo-500 text-white"
+                        disabled={!newDomain.trim() || updateConfig.isPending}
+                        onClick={handleChangeDomain}
+                      >
+                        {updateConfig.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
+                      </Button>
+                      <Button
+                        size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground"
+                        onClick={() => { setChangingDomain(false); setNewDomain(""); }}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <span className="text-xs text-muted-foreground">Sending domain:</span>
+                      <strong className="text-xs text-foreground">{config.domain || <span className="text-yellow-400 italic">not set</span>}</strong>
+                      <button
+                        className="ml-0.5 text-muted-foreground hover:text-indigo-400 transition-colors"
+                        title="Change domain"
+                        onClick={() => { setNewDomain(config.domain ?? ""); setChangingDomain(true); setDeleteError(null); }}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Error banner */}
+                  {deleteError && (
+                    <div className="mt-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400 flex items-center justify-between gap-2">
+                      <span>{deleteError}</span>
+                      <button onClick={() => setDeleteError(null)} className="shrink-0 text-red-400/60 hover:text-red-400">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
                 </CardHeader>
                 <CardContent className="p-0 overflow-x-auto flex-1">
                   <table className="w-full border-collapse">
