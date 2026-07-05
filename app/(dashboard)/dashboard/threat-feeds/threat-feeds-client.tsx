@@ -610,7 +610,7 @@ export default function ThreatFeedsClient() {
                   </CardTitle>
                   <CardDescription className="text-xs">Edge requests blocked & challenged (14d)</CardDescription>
                 </div>
-                {isActive && (
+                {feeds && feeds.length > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs text-red-400">
                       <XCircle className="h-3 w-3" /> Blocks
@@ -623,10 +623,14 @@ export default function ThreatFeedsClient() {
               </div>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col pt-4 min-h-[350px]">
-              {!isActive ? (
+              {feedsLoading ? (
+                <div className="flex flex-1 items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : !feeds || feeds.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
                   <ShieldAlert className="h-10 w-10 opacity-20" />
-                  <p className="text-sm">No active threat feeds configured 🛡️</p>
+                  <p className="text-sm">No threat subscriptions configured 🛡️</p>
                 </div>
               ) : (
                 <ThreatFeedsChart days={14} />
