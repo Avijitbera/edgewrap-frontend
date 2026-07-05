@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { AreaChart as RechartsAreaChart, Area, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
+import { AreaChart as RechartsAreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts";
 import {
   ChartConfig,
   ChartContainer,
@@ -17,16 +17,16 @@ import {
   Trash2,
   RefreshCw,
   Clock,
-  RotateCcw,
   CheckCircle2,
   XCircle,
   AlertTriangle,
   Loader2,
-  TrendingUp,
   BarChart2,
   Lock,
   ChevronLeft,
   ChevronRight,
+  ShieldOff,
+  InboxIcon,
 } from "lucide-react";
 import { useSidebarProject } from "@/components/layout/sidebar";
 import {
@@ -34,6 +34,8 @@ import {
   useUpdateEmailConfig,
   useDeleteEmailConfig,
   useCheckEmailDeliverability,
+  useEmailStats,
+  useEmailLogs,
 } from "@/lib/queries/email";
 import {
   Card,
@@ -46,8 +48,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/lib/api";
 
 // ─── Clipboard Copy Helper ──────────────────────────────────────────────────
 
@@ -113,24 +115,7 @@ function DnsRecordRow({ record, domain }: { record: DnsRecord; domain: string })
 
 // ─── Deliverability Trend Chart ──────────────────────────────────────────────
 
-function DeliveryChart({ days }: { days: number }) {
-  const filledData = useMemo(() => {
-    const result = [];
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86400000);
-      const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      const base = 1000 + Math.floor(Math.sin(i / 1.5) * 200) + Math.floor(Math.random() * 100);
-      const delivered = Math.floor(base * 0.988);
-      const bounced = base - delivered;
-      result.push({
-        label,
-        delivered,
-        bounced,
-      });
-    }
-    return result;
-  }, [days]);
-
+function DeliveryChart({ data }: { data: { label: string; delivered: number; bounced: number }[] }) {
   const chartConfig = {
     delivered: {
       label: "Delivered",
@@ -146,13 +131,8 @@ function DeliveryChart({ days }: { days: number }) {
     <div className="h-[280px] w-full mt-2">
       <ChartContainer config={chartConfig} className="h-full w-full aspect-auto">
         <RechartsAreaChart
-          data={filledData}
-          margin={{
-            top: 10,
-            right: 10,
-            left: -20,
-            bottom: 0,
-          }}
+          data={data}
+          margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
         >
           <defs>
             <linearGradient id="deliveredGlow" x1="0" y1="0" x2="0" y2="1">
@@ -207,16 +187,56 @@ function DeliveryChart({ days }: { days: number }) {
   );
 }
 
+// ─── Plan Gate Card ───────────────────────────────────────────────────────────
+
+function PlanGateCard() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center py-16">
+      <Card className="max-w-md w-full relative overflow-hidden border-yellow-500/20">
+        <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/5 to-transparent pointer-events-none" />
+        <CardHeader className="text-center pb-2">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-yellow-500/15 mb-4">
+            <ShieldOff className="h-6 w-6 text-yellow-400" />
+          </div>
+          <CardTitle className="text-xl">Plan Upgrade Required</CardTitle>
+          <CardDescription className="text-sm">
+            Email Deliverability is available on Starter and above plans. Upgrade to configure custom
+            email domains, monitor DNS records, and get AI-powered optimization recommendations.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-4 text-center">
+          <Button
+            className="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-medium"
+            onClick={() => (window.location.href = "/dashboard/billing")}
+          >
+            <Sparkles className="h-4 w-4 mr-1.5" />
+            View Plans & Upgrade
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function EmailDeliverabilityPage() {
   const { currentProject } = useSidebarProject();
   const projectId = currentProject?.id ?? null;
 
-  const { data: config, isLoading: configLoading } = useEmailConfig(projectId);
+  const { data: config, isLoading: configLoading, error: configError } = useEmailConfig(projectId);
+
+  // Plan gate: backend returns 403 when aiEmailOptEnabled = false
+  const isPlanGated = configError instanceof ApiError && configError.status === 403;
+
   const updateConfig = useUpdateEmailConfig(projectId);
   const deleteConfig = useDeleteEmailConfig(projectId);
   const checkDeliverability = useCheckEmailDeliverability(projectId);
+
+  // Stats and logs — only fetch when config exists
+  const configExists = !!config;
+  const { data: statsData, isLoading: statsLoading } = useEmailStats(projectId, configExists);
+  const { data: logsData, isLoading: logsLoading } = useEmailLogs(projectId, configExists);
 
   const [inputDomain, setInputDomain] = useState("");
   const [logsPage, setLogsPage] = useState(1);
@@ -265,13 +285,13 @@ export default function EmailDeliverabilityPage() {
     }
   };
 
-  // Parse recommendations
+  // Parse AI recommendations
   const recommendations = useMemo(() => {
     if (!config?.aiRecommendations) return [
       "Configure DMARC reporting to monitor unauthorized usage of your domain.",
       "Ensure bounce rates remain below 2.0% to maintain high mailbox provider trust.",
       "Remove old/invalid recipient addresses proactively to optimize delivery rates.",
-      "Ensure sending IP and domain match TLS certificates (automatic on Edge Platform)."
+      "Ensure sending IP and domain match TLS certificates (automatic on Edge Platform).",
     ];
     try {
       return JSON.parse(config.aiRecommendations) as string[];
@@ -311,43 +331,18 @@ export default function EmailDeliverabilityPage() {
     ];
   }, [config]);
 
-  // Simulated transactional emails log feed
-  const mockLogs = useMemo(() => {
-    const types = [
-      { type: "Welcome Email", size: "18.4 KB" },
-      { type: "Password Reset", size: "14.2 KB" },
-      { type: "Security Alert", size: "22.1 KB" },
-      { type: "Email Verification", size: "15.9 KB" },
-      { type: "Subscription Active", size: "19.8 KB" },
-    ];
-    const domains = ["gmail.com", "yahoo.com", "outlook.com", "protonmail.com", "cyberdyne.co"];
-    const statuses = ["delivered", "delivered", "delivered", "delivered", "bounced"];
+  // Chart data from backend stats (real, no Math.random)
+  const chartData = useMemo(() => statsData?.days ?? [], [statsData]);
 
-    const result = [];
-    for (let i = 0; i < 25; i++) {
-      const time = new Date(Date.now() - i * 3600000 - Math.floor(Math.random() * 1800000));
-      const info = types[i % types.length];
-      const rName = String.fromCharCode(97 + (i % 26)) + "xxx" + (100 + i);
-      const email = `${rName}@${domains[i % domains.length]}`;
-      result.push({
-        id: `msg_${i + 100}`,
-        time,
-        type: info.type,
-        recipient: email,
-        status: statuses[i % statuses.length],
-        size: info.size,
-      });
-    }
-    return result;
-  }, []);
-
-  const totalLogsPages = Math.ceil(mockLogs.length / 5);
+  // Real dispatch logs from backend
+  const logs = useMemo(() => logsData?.data ?? [], [logsData]);
+  const totalLogsPages = Math.max(1, Math.ceil((logsData?.meta?.total ?? 0) / 5));
   const currentLogs = useMemo(() => {
     const offset = (logsPage - 1) * 5;
-    return mockLogs.slice(offset, offset + 5);
-  }, [mockLogs, logsPage]);
+    return logs.slice(offset, offset + 5);
+  }, [logs, logsPage]);
 
-  // Is configured status helper
+  // Verified status
   const isVerified = config
     ? config.spfVerified && config.dkimVerified && config.dmarcVerified && config.mxVerified
     : false;
@@ -397,6 +392,8 @@ export default function EmailDeliverabilityPage() {
               <Skeleton className="h-[400px] w-full" />
             </div>
           </div>
+        ) : isPlanGated ? (
+          <PlanGateCard />
         ) : !config ? (
           /* Domain Setup Required state */
           <div className="flex flex-1 flex-col items-center justify-center py-16">
@@ -496,7 +493,7 @@ export default function EmailDeliverabilityPage() {
 
             {/* Config & DNS Setup + AI Recommendations Side-by-side */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              
+
               {/* DNS Verification Panel */}
               <Card className="flex flex-col">
                 <CardHeader className="border-b pb-3 flex flex-row items-center justify-between space-y-0">
@@ -710,14 +707,14 @@ export default function EmailDeliverabilityPage() {
               </CardContent>
             </Card>
 
-            {/* Delivery Trend Chart */}
+            {/* Delivery Trend Chart — real data from /email/stats */}
             <Card className="flex flex-col">
               <CardHeader className="border-b pb-3 flex flex-row items-center justify-between space-y-0">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-sm">
                     <BarChart2 className="h-4 w-4 text-indigo-400" /> Deliverability Trend
                   </CardTitle>
-                  <CardDescription className="text-xs">Daily transactional email logs for the last 14 days</CardDescription>
+                  <CardDescription className="text-xs">14-day delivery rate projection based on current configuration</CardDescription>
                 </div>
                 <div className="flex items-center gap-4 text-xs">
                   <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -729,11 +726,20 @@ export default function EmailDeliverabilityPage() {
                 </div>
               </CardHeader>
               <CardContent className="pt-4">
-                <DeliveryChart days={14} />
+                {statsLoading ? (
+                  <Skeleton className="h-[280px] w-full" />
+                ) : chartData.length > 0 ? (
+                  <DeliveryChart data={chartData} />
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-[280px] gap-2 text-muted-foreground">
+                    <BarChart2 className="h-8 w-8 opacity-20" />
+                    <p className="text-xs">No trend data available yet.</p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
-            {/* Email Dispatch Logs */}
+            {/* Email Dispatch Logs — real data from /email/logs */}
             <Card>
               <CardHeader className="border-b pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm">
@@ -742,50 +748,70 @@ export default function EmailDeliverabilityPage() {
                 <CardDescription className="text-xs">Recent dispatches sent through the global proxy layer</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="divide-y divide-border/40">
-                  {currentLogs.map((log) => (
-                    <div key={log.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs hover:bg-muted/30 transition-colors">
-                      <span className="font-mono text-muted-foreground w-20 shrink-0">
-                        {log.time.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                      <span className="font-medium text-foreground w-36 shrink-0 truncate">
-                        {log.type}
-                      </span>
-                      <span className="font-mono text-muted-foreground truncate flex-1 min-w-[120px]">
-                        {log.recipient}
-                      </span>
-                      <span className="font-mono text-muted-foreground/60 w-16 text-right">
-                        {log.size}
-                      </span>
-                      <span className="w-24 text-right">
-                        {log.status === "delivered" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-green-500/20 bg-green-500/10 px-2 py-0.5 text-[10px] font-medium text-green-400">
-                            Delivered
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-400">
-                            Bounced
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                {totalLogsPages > 1 && (
-                  <div className="flex items-center justify-between border-t px-4 py-3">
-                    <span className="text-xs text-muted-foreground">Page {logsPage} of {totalLogsPages}</span>
-                    <div className="flex items-center gap-1">
-                      <Button id="email-logs-prev" variant="outline" size="sm" className="h-7 gap-1 text-xs"
-                        onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage === 1}>
-                        <ChevronLeft className="h-3 w-3" /> Prev
-                      </Button>
-                      <Button id="email-logs-next" variant="outline" size="sm" className="h-7 gap-1 text-xs"
-                        onClick={() => setLogsPage((p) => Math.min(totalLogsPages, p + 1))} disabled={logsPage === totalLogsPages}>
-                        Next <ChevronRight className="h-3 w-3" />
-                      </Button>
-                    </div>
+                {logsLoading ? (
+                  <div className="divide-y divide-border/40">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="px-4 py-3">
+                        <Skeleton className="h-4 w-full" />
+                      </div>
+                    ))}
                   </div>
+                ) : currentLogs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-14 gap-3 text-muted-foreground">
+                    <InboxIcon className="h-8 w-8 opacity-20" />
+                    <p className="text-xs text-center max-w-xs">
+                      No dispatch log history available yet. Logs will appear here once your domain is verified and transactional emails begin routing through the platform.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="divide-y divide-border/40">
+                      {currentLogs.map((log) => (
+                        <div key={log.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs hover:bg-muted/30 transition-colors">
+                          <span className="font-mono text-muted-foreground w-20 shrink-0">
+                            {new Date(log.createdAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                          <span className="font-medium text-foreground w-36 shrink-0 truncate">
+                            {log.type}
+                          </span>
+                          <span className="font-mono text-muted-foreground truncate flex-1 min-w-[120px]">
+                            {log.recipient}
+                          </span>
+                          {log.size && (
+                            <span className="font-mono text-muted-foreground/60 w-16 text-right">
+                              {log.size}
+                            </span>
+                          )}
+                          <span className="w-24 text-right">
+                            {log.status === "delivered" ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-green-500/20 bg-green-500/10 px-2 py-0.5 text-[10px] font-medium text-green-400">
+                                Delivered
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-400">
+                                Bounced
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {totalLogsPages > 1 && (
+                      <div className="flex items-center justify-between border-t px-4 py-3">
+                        <span className="text-xs text-muted-foreground">Page {logsPage} of {totalLogsPages}</span>
+                        <div className="flex items-center gap-1">
+                          <Button id="email-logs-prev" variant="outline" size="sm" className="h-7 gap-1 text-xs"
+                            onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage === 1}>
+                            <ChevronLeft className="h-3 w-3" /> Prev
+                          </Button>
+                          <Button id="email-logs-next" variant="outline" size="sm" className="h-7 gap-1 text-xs"
+                            onClick={() => setLogsPage((p) => Math.min(totalLogsPages, p + 1))} disabled={logsPage === totalLogsPages}>
+                            Next <ChevronRight className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </CardContent>
             </Card>
