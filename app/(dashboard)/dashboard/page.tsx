@@ -544,7 +544,7 @@ export default function OverviewPage() {
                 </div>
               </CardHeader>
               <CardContent className="flex flex-col gap-5">
-                {statsLoading ? (
+                {usageLoading ? (
                   <div className="flex flex-col gap-4">
                     <Skeleton className="h-12 w-full" />
                     <Skeleton className="h-12 w-full" />
@@ -561,14 +561,14 @@ export default function OverviewPage() {
                       <div className="flex flex-col gap-1">
                         <p className="text-xs font-medium text-muted-foreground">Total Requests</p>
                         <UsageBar
-                          used={totals?.totalRequests ?? 0}
+                          used={usage?.totals?.totalRequests ?? 0}
                           limit={plan ? plan.requestsPerMonthLimit : freeLimit}
                         />
                       </div>
                       <div className="flex flex-col gap-1">
                         <p className="text-xs font-medium text-muted-foreground">Bandwidth</p>
                         <UsageBar
-                          used={(totals?.totalBandwidthBytes ?? 0) / (1024 * 1024 * 1024)}
+                          used={(usage?.totals?.totalBandwidthBytes ?? 0) / (1024 * 1024 * 1024)}
                           limit={plan ? plan.bandwidthGbLimit : 1}
                           suffix=" GB"
                         />
@@ -576,7 +576,7 @@ export default function OverviewPage() {
                       <div className="flex flex-col gap-1">
                         <p className="text-xs font-medium text-muted-foreground">AI Calls</p>
                         <UsageBar
-                          used={totals?.aiTotalCalls ?? 0}
+                          used={usage?.totals?.aiTotalCalls ?? 0}
                           limit={plan ? (plan.id === "pro" ? 50000 : plan.id === "team" ? 250000 : plan.id === "enterprise" || plan.id.startsWith("enterprise_") ? 9999999 : null) : 0}
                         />
                       </div>
@@ -584,7 +584,7 @@ export default function OverviewPage() {
                         <p className="text-xs font-medium text-muted-foreground">PAYG Cost</p>
                         <div className="flex items-center justify-between text-xs mt-1">
                           <span className="font-mono font-semibold text-foreground">
-                            {formatCurrency(totals?.paygCostUsd ?? 0)}
+                            {formatCurrency(usage?.totals?.paygCostUsd ?? 0)}
                           </span>
                           <span className="text-muted-foreground">this month</span>
                         </div>
