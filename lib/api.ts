@@ -1,4 +1,4 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
+export const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
 const TOKEN_KEY = "ac_token";
 
 export function getToken(): string | null {
