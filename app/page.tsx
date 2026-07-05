@@ -2794,7 +2794,7 @@ export default function RootPage() {
         </section>
 
         {/* ═══ SEE IT IN ACTION ═══ */}
-        <section id="live-demos" className="border-t border-white/8" style={{ background: "oklch(0.09 0 0)" }}>
+        {/* <section id="live-demos" className="border-t border-white/8" style={{ background: "oklch(0.09 0 0)" }}>
           <div className="mx-auto max-w-6xl px-6 py-24">
             <div className="mb-12 text-center">
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-neutral-400">
@@ -2807,7 +2807,7 @@ export default function RootPage() {
               </p>
             </div>
 
-            {/* Demo tabs */}
+           
             <div className="flex flex-wrap justify-center gap-2 mb-8">
               {DEMO_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -2831,7 +2831,7 @@ export default function RootPage() {
               })}
             </div>
 
-            {/* Demo panel */}
+            
             {(() => {
               const activeTab = DEMO_TABS.find((t) => t.id === activeDemo)!;
               return (
@@ -2869,7 +2869,7 @@ export default function RootPage() {
               );
             })()}
           </div>
-        </section>
+        </section> */}
 
         {/* ═══ GLOBAL THREAT PROTECTION MAP ═══ */}
         <GlobalThreatProtectionMap />
@@ -3120,7 +3120,7 @@ export default function RootPage() {
                         const reqs = leadForm.expectedRequestsPerMonth
                           ? parseInt(leadForm.expectedRequestsPerMonth, 10)
                           : undefined;
-                        
+
                         await apiFetch("/billing/contact-sales", {
                           method: "POST",
                           body: {
