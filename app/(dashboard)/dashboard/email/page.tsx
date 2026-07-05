@@ -80,6 +80,7 @@ interface DnsRecord {
   type: "TXT" | "MX";
   host: string;
   value: string;
+  priority?: number; // MX only
   status: boolean;
 }
 
@@ -87,19 +88,43 @@ function DnsRecordRow({ record, domain }: { record: DnsRecord; domain: string })
   const hostVal = record.host === "@" ? domain : `${record.host}.${domain}`;
   return (
     <tr className="border-b border-border/40 text-xs hover:bg-muted/10 transition-colors">
+      {/* Type */}
       <td className="py-2.5 px-3 font-mono font-bold text-indigo-400 w-16">{record.type}</td>
+
+      {/* Host / Name */}
       <td className="py-2.5 px-3 font-mono text-muted-foreground max-w-[150px] truncate">
         <div className="flex items-center justify-between gap-1">
           <span className="truncate">{record.host}</span>
           <CopyButton text={hostVal} />
         </div>
       </td>
-      <td className="py-2.5 px-3 font-mono text-muted-foreground max-w-[300px] truncate">
-        <div className="flex items-center justify-between gap-1">
-          <span className="truncate">{record.value}</span>
-          <CopyButton text={record.value} />
-        </div>
+
+      {/* Value / Target */}
+      <td className="py-2.5 px-3 font-mono text-muted-foreground max-w-[300px]">
+        {record.type === "MX" && record.priority !== undefined ? (
+          <div className="flex items-center gap-2">
+            {/* Priority badge */}
+            <div className="flex flex-col items-center shrink-0">
+              <span className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold leading-none mb-0.5">Priority</span>
+              <span className="inline-flex items-center justify-center rounded border border-indigo-500/30 bg-indigo-500/10 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-indigo-400">
+                {record.priority}
+              </span>
+            </div>
+            {/* Server hostname */}
+            <div className="flex items-center gap-1 min-w-0 flex-1">
+              <span className="truncate">{record.value}</span>
+              <CopyButton text={record.value} />
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate">{record.value}</span>
+            <CopyButton text={record.value} />
+          </div>
+        )}
       </td>
+
+      {/* Status */}
       <td className="py-2.5 px-3 text-right">
         {record.status ? (
           <span className="inline-flex items-center gap-1 rounded-full border border-green-500/30 bg-green-500/15 px-2 py-0.5 text-[10px] font-medium text-green-400">
@@ -336,7 +361,7 @@ export default function EmailDeliverabilityPage() {
       {
         type: "TXT",
         host: "@",
-        value: "v=spf1 include:edgeplatform.dev ~all",
+        value: "v=spf1 include:edgewrap.pro ~all",
         status: config.spfVerified,
       },
       {
@@ -354,7 +379,8 @@ export default function EmailDeliverabilityPage() {
       {
         type: "MX",
         host: "@",
-        value: "10 mx.edgeplatform.dev",
+        value: "server.edgewrap.pro",
+        priority: 10,
         status: config.mxVerified,
       },
     ];
