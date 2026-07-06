@@ -4,7 +4,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/contact-sales", "/login", "/signup"],
+      allow: ["/", "/contact-sales", "/login", "/signup", "/privacy", "/terms"],
       disallow: ["/dashboard/", "/onboarding/", "/callback/"],
     },
     sitemap: "https://app.edgewrap.pro/sitemap.xml",

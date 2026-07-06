@@ -130,9 +130,16 @@ export function SignupForm() {
           </div>
         </div>
 
-        <p className="text-xs text-muted-foreground">
-          © {new Date().getFullYear()} EdgeWrap. All rights reserved.
-        </p>
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">
+            © {new Date().getFullYear()} EdgeWrap. All rights reserved.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            <Link href="/privacy" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">Privacy Policy</Link>
+            {" · "}
+            <Link href="/terms" className="underline-offset-4 hover:text-foreground hover:underline transition-colors">Terms</Link>
+          </p>
+        </div>
       </div>
 
       {/* ── Right panel — form ─────────────────── */}

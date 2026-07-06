@@ -3051,9 +3051,10 @@ export default function RootPage() {
               <span>EdgeWrap — Edge API Platform</span>
             </div>
             <div className="flex items-center gap-6">
-              {["Privacy", "Terms", "Docs", "Status"].map(l => (
-                <a key={l} href="#" className="hover:text-neutral-300 transition-colors">{l}</a>
-              ))}
+              <Link href="/privacy" className="hover:text-neutral-300 transition-colors">Privacy</Link>
+              <Link href="/terms" className="hover:text-neutral-300 transition-colors">Terms</Link>
+              <a href="#" className="hover:text-neutral-300 transition-colors">Docs</a>
+              <a href="#" className="hover:text-neutral-300 transition-colors">Status</a>
             </div>
             <span>© 2026 EdgeWrap. All rights reserved.</span>
           </div>

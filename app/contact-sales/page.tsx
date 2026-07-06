@@ -357,6 +357,10 @@ export default function PublicContactSalesPage() {
             </div>
             <span>EdgeWrap — Edge API Platform</span>
           </div>
+          <div className="flex items-center gap-6">
+            <Link href="/privacy" className="hover:text-neutral-300 transition-colors">Privacy</Link>
+            <Link href="/terms" className="hover:text-neutral-300 transition-colors">Terms</Link>
+          </div>
           <span>© 2026 EdgeWrap. All rights reserved.</span>
         </div>
       </footer>
