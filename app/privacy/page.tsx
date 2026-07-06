@@ -122,6 +122,12 @@ export default function PrivacyPolicyPage() {
       <footer className="border-t border-white/8 px-6 py-8 mt-auto" style={{ background: "oklch(0.09 0 0)" }}>
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-xs text-neutral-500 sm:flex-row">
           <span>EdgeWrap — Edge API Platform</span>
+          <div className="flex items-center gap-6">
+            <Link href="/privacy" className="hover:text-neutral-300 transition-colors">Privacy</Link>
+            <Link href="/terms" className="hover:text-neutral-300 transition-colors">Terms</Link>
+            <a href="https://app.edgewrap.pro" target="_blank" rel="noopener noreferrer" className="hover:text-neutral-300 transition-colors">Docs</a>
+            <Link href="/status" className="hover:text-neutral-300 transition-colors">Status</Link>
+          </div>
           <span>© 2026 EdgeWrap. All rights reserved.</span>
         </div>
       </footer>

@@ -3053,8 +3053,8 @@ export default function RootPage() {
             <div className="flex items-center gap-6">
               <Link href="/privacy" className="hover:text-neutral-300 transition-colors">Privacy</Link>
               <Link href="/terms" className="hover:text-neutral-300 transition-colors">Terms</Link>
-              <a href="#" className="hover:text-neutral-300 transition-colors">Docs</a>
-              <a href="#" className="hover:text-neutral-300 transition-colors">Status</a>
+              <a href="https://app.edgewrap.pro" target="_blank" rel="noopener noreferrer" className="hover:text-neutral-300 transition-colors">Docs</a>
+              <Link href="/status" className="hover:text-neutral-300 transition-colors">Status</Link>
             </div>
             <span>© 2026 EdgeWrap. All rights reserved.</span>
           </div>
