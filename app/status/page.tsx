@@ -282,7 +282,7 @@ export default function StatusPage() {
           </a>
           <span>·</span>
           <a
-            href="https://app.edgewrap.pro"
+            href="https://docs.edgewrap.pro/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-neutral-500 hover:text-neutral-300 transition-colors"
@@ -302,7 +302,7 @@ export default function StatusPage() {
           <div className="flex items-center gap-6">
             <Link href="/privacy" className="hover:text-neutral-300 transition-colors">Privacy</Link>
             <Link href="/terms" className="hover:text-neutral-300 transition-colors">Terms</Link>
-            <a href="https://app.edgewrap.pro" target="_blank" rel="noopener noreferrer" className="hover:text-neutral-300 transition-colors">Docs</a>
+            <a href="https://docs.edgewrap.pro/" target="_blank" rel="noopener noreferrer" className="hover:text-neutral-300 transition-colors">Docs</a>
           </div>
           <span>© 2026 EdgeWrap. All rights reserved.</span>
         </div>
