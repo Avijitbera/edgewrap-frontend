@@ -82,6 +82,13 @@ const ChartTooltipContent = React.forwardRef<
     indicator?: "line" | "dot" | "dashed"
     nameKey?: string
     labelKey?: string
+    allowEscapeViewBox?: boolean
+    accessibilityLayer?: boolean
+    viewBox?: any
+    coordinate?: any
+    offset?: any
+    reverseDirection?: any
+    portal?: any
   }
 >(
   (
@@ -95,6 +102,13 @@ const ChartTooltipContent = React.forwardRef<
       indicator = "dot",
       nameKey,
       labelKey,
+      allowEscapeViewBox,
+      accessibilityLayer,
+      viewBox,
+      coordinate,
+      offset,
+      reverseDirection,
+      portal,
       ...props
     },
     ref

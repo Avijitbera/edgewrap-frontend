@@ -13,6 +13,7 @@ import {
   XCircle, AlertTriangle, CheckCircle2, TrendingUp,
   RefreshCw, Wifi, WifiOff, Cpu, Star,
 } from "lucide-react";
+import { usePlans, type Plan } from "@/lib/queries/billing";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Data
@@ -221,26 +222,65 @@ const PLANS = [
     cta: "Start Team trial",
     ctaVariant: "outline" as const,
   },
-  {
-    name: "Enterprise",
-    monthlyPrice: null,
-    yearlyPrice: null,
-    desc: "Custom volume, SLAs and dedicated support.",
-    highlight: false,
-    badge: null,
-    features: [
-      "999 projects limit",
-      "Custom request volume",
-      "Custom bandwidth limit",
-      "Unlimited requests / second",
-      "Dedicated CSM + Slack",
-      "Custom negotiated AI rates",
-      "SLA support response hours",
-    ],
-    cta: "Contact Sales",
-    ctaVariant: "outline" as const,
-  },
 ];
+
+function formatCompactNumber(num: number): string {
+  if (!num || isNaN(num)) return "0";
+  if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B`;
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
+  return num.toString();
+}
+
+function mapApiPlanToDisplay(plan: Plan) {
+  const isFree = plan.id === "free" || plan.priceMonthlyUsd === 0;
+  const isEnterprise = plan.name.toLowerCase().includes("enterprise");
+  const isPro = plan.name.toLowerCase().includes("pro");
+  const isTeam = plan.name.toLowerCase().includes("team");
+
+  const features: string[] = [
+    `${plan.projectsLimit ? `${plan.projectsLimit} projects limit` : "Unlimited projects"}`,
+    `${formatCompactNumber(plan.requestsPerMonthLimit)} requests / month`,
+    `${plan.bandwidthGbLimit >= 1000 ? `${(plan.bandwidthGbLimit / 1000).toFixed(0)} TB` : `${plan.bandwidthGbLimit} GB`} bandwidth limit`,
+    `${(plan.requestsPerSecondLimit || 50).toLocaleString()} requests / second limit`,
+    `${plan.apiKeysPerProjectLimit || 3} API keys per project`,
+  ];
+
+  if (plan.payAsYouGoEnabled) {
+    const paygRate = plan.paygPricePerRequest
+      ? `$${(plan.paygPricePerRequest * 1000).toFixed(4)} / 1k reqs`
+      : `$0.02 / 10k reqs`;
+    features.push(`Pay-as-you-go: ${paygRate}`);
+  }
+
+  if (plan.aiWafEnabled || plan.aiBotDetectionEnabled || plan.secretShieldEnabled) {
+    features.push("All AI security modules enabled");
+  } else {
+    features.push("Basic WAF, cache, DDoS");
+  }
+
+  if (plan.logRetentionDays) {
+    features.push(`${plan.logRetentionDays} days log retention`);
+  } else {
+    features.push("Community support");
+  }
+
+  return {
+    name: plan.name,
+    monthlyPrice: isEnterprise ? null : plan.priceMonthlyUsd,
+    yearlyPrice: isEnterprise
+      ? null
+      : plan.priceYearlyUsd !== null && plan.priceYearlyUsd !== undefined && plan.priceYearlyUsd > 0
+      ? plan.priceYearlyUsd
+      : Math.round(plan.priceMonthlyUsd * 0.8),
+    desc: plan.description || (isFree ? "For personal projects and hobbyists." : "For production traffic and scaling teams."),
+    highlight: isPro,
+    badge: isPro ? "Most popular" : isTeam ? "Best value" : null,
+    features,
+    cta: isFree ? "Get started free" : isEnterprise ? "Contact Sales" : `Start ${plan.name} trial`,
+    ctaVariant: (isPro ? "primary" : "outline") as "primary" | "outline",
+  };
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Service demo panels
@@ -2488,6 +2528,16 @@ export default function RootPage() {
   const [hoveredPlan, setHoveredPlan] = useState<string | null>(null);
   const [activeDemo, setActiveDemo] = useState("waf");
 
+  // Fetch admin-configured plans dynamically from API
+  const { data: plansData } = usePlans();
+  const apiPlansList: Plan[] = Array.isArray(plansData)
+    ? plansData
+    : (plansData as any)?.data ?? [];
+
+  const displayPlans = apiPlansList.length > 0
+    ? apiPlansList.map(mapApiPlanToDisplay)
+    : PLANS;
+
   // Contact Sales state
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [leadForm, setLeadForm] = useState({
@@ -2917,7 +2967,7 @@ export default function RootPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5 items-stretch">
-              {PLANS.map((plan) => {
+              {displayPlans.map((plan) => {
                 const price = billing === "yearly" ? plan.yearlyPrice : plan.monthlyPrice;
                 const isHighlighted = plan.highlight;
                 const isHovered = hoveredPlan === plan.name;
@@ -3060,233 +3110,7 @@ export default function RootPage() {
           </div>
         </footer>
 
-        {/* Contact Sales Modal */}
-        <AnimatePresence>
-          {isContactModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-              {/* Backdrop */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => {
-                  if (!leadSubmitting) setIsContactModalOpen(false);
-                }}
-                className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              />
 
-              {/* Modal Content */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                transition={{ type: "spring", duration: 0.4 }}
-                className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0e]/95 p-6 shadow-2xl backdrop-blur-md"
-              >
-                {/* Top ambient glow */}
-                <div className="pointer-events-none absolute -left-20 -top-20 h-40 w-40 rounded-full bg-orange-500/10 blur-3xl" />
-                <div className="pointer-events-none absolute -right-20 -bottom-20 h-40 w-40 rounded-full bg-violet-500/10 blur-3xl" />
-
-                {/* Close Button */}
-                <button
-                  disabled={leadSubmitting}
-                  onClick={() => setIsContactModalOpen(false)}
-                  className="absolute right-4 top-4 rounded-lg border border-white/5 bg-white/5 p-1.5 text-neutral-400 hover:bg-white/10 hover:text-white transition-all disabled:opacity-50 z-10"
-                >
-                  <XCircle className="h-5 w-5" />
-                </button>
-
-                {leadSubmitted ? (
-                  <div className="py-8 text-center">
-                    <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-500/10 border border-green-500/20 text-green-400">
-                      <CheckCircle2 className="h-6 w-6" />
-                    </div>
-                    <h3 className="text-xl font-bold text-white">Inquiry Received!</h3>
-                    <p className="mt-2 text-sm text-neutral-400">
-                      Thank you for reaching out. We have sent a confirmation email to <strong className="text-white">{leadForm.email}</strong> and our Enterprise team will contact you within 1 business day.
-                    </p>
-                    <button
-                      onClick={() => {
-                        setIsContactModalOpen(false);
-                        setLeadSubmitted(false);
-                        setLeadForm({
-                          name: "",
-                          email: "",
-                          companyName: "",
-                          phone: "",
-                          expectedRequestsPerMonth: "",
-                          useCase: "",
-                          currentProvider: ""
-                        });
-                      }}
-                      className="mt-6 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-6 py-2 text-sm font-semibold text-white transition-all"
-                    >
-                      Close Window
-                    </button>
-                  </div>
-                ) : (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      setLeadSubmitting(true);
-                      setLeadError("");
-                      try {
-                        const reqs = leadForm.expectedRequestsPerMonth
-                          ? parseInt(leadForm.expectedRequestsPerMonth, 10)
-                          : undefined;
-
-                        await apiFetch("/billing/contact-sales", {
-                          method: "POST",
-                          body: {
-                            ...leadForm,
-                            expectedRequestsPerMonth: reqs,
-                          },
-                        });
-                        setLeadSubmitted(true);
-                      } catch (err: any) {
-                        setLeadError(err?.message ?? "An error occurred while submitting. Please try again.");
-                      } finally {
-                        setLeadSubmitting(false);
-                      }
-                    }}
-                    className="space-y-4 text-left"
-                  >
-                    <div>
-                      <h3 className="text-lg font-bold text-white">Contact Enterprise Sales</h3>
-                      <p className="text-xs text-neutral-400 mt-1">
-                        Our custom enterprise solutions offer high availability, custom SLAs, and tailored volume limits.
-                      </p>
-                    </div>
-
-                    {leadError && (
-                      <div className="flex items-center gap-2 rounded-xl bg-red-500/10 border border-red-500/20 px-4 py-3 text-xs text-red-400">
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                        <span>{leadError}</span>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label htmlFor="lead-name" className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Full Name *</label>
-                        <input
-                          id="lead-name"
-                          type="text"
-                          required
-                          disabled={leadSubmitting}
-                          value={leadForm.name}
-                          onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })}
-                          placeholder="John Doe"
-                          className="w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-sm text-white placeholder-neutral-600 focus:border-orange-500 focus:bg-white/10 focus:outline-none transition-all"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label htmlFor="lead-email" className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Work Email *</label>
-                        <input
-                          id="lead-email"
-                          type="email"
-                          required
-                          disabled={leadSubmitting}
-                          value={leadForm.email}
-                          onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })}
-                          placeholder="john@company.com"
-                          className="w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-sm text-white placeholder-neutral-600 focus:border-orange-500 focus:bg-white/10 focus:outline-none transition-all"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label htmlFor="lead-company" className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Company Name</label>
-                        <input
-                          id="lead-company"
-                          type="text"
-                          disabled={leadSubmitting}
-                          value={leadForm.companyName}
-                          onChange={(e) => setLeadForm({ ...leadForm, companyName: e.target.value })}
-                          placeholder="Acme Corp"
-                          className="w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-sm text-white placeholder-neutral-600 focus:border-orange-500 focus:bg-white/10 focus:outline-none transition-all"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label htmlFor="lead-phone" className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Phone Number</label>
-                        <input
-                          id="lead-phone"
-                          type="tel"
-                          disabled={leadSubmitting}
-                          value={leadForm.phone}
-                          onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })}
-                          placeholder="+1 (555) 000-0000"
-                          className="w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-sm text-white placeholder-neutral-600 focus:border-orange-500 focus:bg-white/10 focus:outline-none transition-all"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label htmlFor="lead-requests" className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Est. Requests / Mo</label>
-                        <select
-                          id="lead-requests"
-                          disabled={leadSubmitting}
-                          value={leadForm.expectedRequestsPerMonth}
-                          onChange={(e) => setLeadForm({ ...leadForm, expectedRequestsPerMonth: e.target.value })}
-                          className="w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-sm text-white focus:border-orange-500 focus:bg-white/10 focus:outline-none transition-all"
-                          style={{ colorScheme: "dark" }}
-                        >
-                          <option value="" className="bg-[#0c0c0e] text-neutral-400">Select volume...</option>
-                          <option value="5000000" className="bg-[#0c0c0e]">Under 10M / month</option>
-                          <option value="25000000" className="bg-[#0c0c0e]">10M – 50M / month</option>
-                          <option value="100000000" className="bg-[#0c0c0e]">50M – 200M / month</option>
-                          <option value="500000000" className="bg-[#0c0c0e]">200M – 1B / month</option>
-                          <option value="1500000000" className="bg-[#0c0c0e]">Over 1B / month</option>
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label htmlFor="lead-provider" className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Current Provider</label>
-                        <input
-                          id="lead-provider"
-                          type="text"
-                          disabled={leadSubmitting}
-                          value={leadForm.currentProvider}
-                          onChange={(e) => setLeadForm({ ...leadForm, currentProvider: e.target.value })}
-                          placeholder="Cloudflare, AWS CloudFront, etc."
-                          className="w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-sm text-white placeholder-neutral-600 focus:border-orange-500 focus:bg-white/10 focus:outline-none transition-all"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label htmlFor="lead-usecase" className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Use Case & Requirements</label>
-                      <textarea
-                        id="lead-usecase"
-                        rows={3}
-                        disabled={leadSubmitting}
-                        value={leadForm.useCase}
-                        onChange={(e) => setLeadForm({ ...leadForm, useCase: e.target.value })}
-                        placeholder="Please describe your security, caching, compliance, or support needs..."
-                        className="w-full rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-sm text-white placeholder-neutral-600 focus:border-orange-500 focus:bg-white/10 focus:outline-none transition-all resize-none"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={leadSubmitting}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 py-3 text-sm font-semibold text-white shadow-xl shadow-orange-500/20 hover:bg-orange-400 hover:shadow-orange-400/30 transition-all active:scale-98 disabled:opacity-50 font-bold"
-                    >
-                      {leadSubmitting ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                          Submitting Inquiry...
-                        </>
-                      ) : (
-                        "Submit Enterprise Request"
-                      )}
-                    </button>
-                  </form>
-                )}
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
 
       </main>
 

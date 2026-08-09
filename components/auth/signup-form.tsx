@@ -82,17 +82,7 @@ export function SignupForm() {
     setError(null);
     try {
       await register.mutateAsync({ name, email, password });
-      const projects = await qc
-        .fetchQuery({
-          queryKey: ["projects"],
-          queryFn: async () => {
-            const { apiFetch } = await import("@/lib/api");
-            const res = await apiFetch<any>("/projects");
-            return Array.isArray(res) ? res : res?.data ?? [];
-          },
-        })
-        .catch(() => []);
-      router.push((projects as unknown[]).length === 0 ? "/onboarding" : "/dashboard");
+      router.push(`/verify-email${email ? `?email=${encodeURIComponent(email)}` : ""}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Sign up failed");
     }

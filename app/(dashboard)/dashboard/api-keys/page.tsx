@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Key,
   Plus,
@@ -23,6 +24,7 @@ import {
   Clock,
   Shield,
   X,
+  Sparkles,
 } from "lucide-react";
 import { useSidebarProject } from "@/components/layout/sidebar";
 import {
@@ -35,6 +37,8 @@ import {
   type ApiKeyRotated,
   type CreateApiKeyBody,
 } from "@/lib/queries/api-keys";
+import { useSubscription, usePlans } from "@/lib/queries/billing";
+import { useMe } from "@/lib/queries/auth";
 import {
   Card,
   CardContent,
@@ -231,12 +235,25 @@ function OnceCredentialsModal({
 
 interface CreateKeyFormProps {
   projectId: string;
+  activeCount?: number;
   onClose: () => void;
   onCreated: (data: ApiKeyCreated) => void;
 }
 
-function CreateKeyForm({ projectId, onClose, onCreated }: CreateKeyFormProps) {
+function CreateKeyForm({ projectId, activeCount = 0, onClose, onCreated }: CreateKeyFormProps) {
   const createKey = useCreateApiKey(projectId);
+  const { data: user } = useMe();
+  const { data: subData } = useSubscription();
+  const { data: plansData } = usePlans();
+
+  const activePlanList = Array.isArray(plansData) ? plansData : (plansData as any)?.data ?? [];
+  const userPlanId = subData?.plan?.id || subData?.subscription?.planId || (user as any)?.planId || "free";
+  const activePlan = activePlanList.find((p: any) => p.id === userPlanId) ||
+                     activePlanList.find((p: any) => p.id === "free") ||
+                     { apiKeysPerProjectLimit: 1, name: "Free" };
+
+  const maxApiKeysLimit = activePlan?.apiKeysPerProjectLimit ?? 1;
+  const isLimitReached = activeCount >= maxApiKeysLimit;
 
   const [form, setForm] = useState<CreateApiKeyBody>({
     name: "",
@@ -258,13 +275,17 @@ function CreateKeyForm({ projectId, onClose, onCreated }: CreateKeyFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!atLeastOnePlatform) return;
-    const body: CreateApiKeyBody = {
-      ...form,
-      description: form.description || undefined,
-    };
-    const result = await createKey.mutateAsync(body);
-    onCreated(result);
+    if (!atLeastOnePlatform || isLimitReached) return;
+    try {
+      const body: CreateApiKeyBody = {
+        ...form,
+        description: form.description || undefined,
+      };
+      const result = await createKey.mutateAsync(body);
+      onCreated(result);
+    } catch (err) {
+      console.error("API Key creation error:", err);
+    }
   };
 
   return (
@@ -286,6 +307,37 @@ function CreateKeyForm({ projectId, onClose, onCreated }: CreateKeyFormProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 px-5 py-4">
+          {/* API Key Limit / Backend Error Alert Banner */}
+          {(createKey.isError || isLimitReached) && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <h4 className="font-bold text-amber-300 text-sm">
+                    {createKey.isError ? "API Key Creation Blocked" : "API Key Limit Reached"}
+                  </h4>
+                  <p className="text-amber-200/90 leading-relaxed">
+                    {createKey.isError
+                      ? (createKey.error as Error).message
+                      : `Your current plan (${activePlan?.name || "Free"}) allows up to ${maxApiKeysLimit} active API key${maxApiKeysLimit === 1 ? "" : "s"} per project. Please upgrade your plan to create more API keys.`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-amber-500/20">
+                <Link href="/pricing" className="w-full block">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="w-full bg-orange-500 hover:bg-orange-400 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md h-8"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Upgrade Plan to Increase API Key Limit
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          )}
           {/* Name */}
           <div className="space-y-1.5">
             <Label htmlFor="key-name" className="text-xs">
@@ -419,7 +471,7 @@ function CreateKeyForm({ projectId, onClose, onCreated }: CreateKeyFormProps) {
               id="create-key-submit"
               type="submit"
               size="sm"
-              disabled={createKey.isPending || !form.name || !atLeastOnePlatform}
+              disabled={createKey.isPending || !form.name || !atLeastOnePlatform || isLimitReached}
               className="flex-1"
             >
               {createKey.isPending ? (
@@ -427,7 +479,7 @@ function CreateKeyForm({ projectId, onClose, onCreated }: CreateKeyFormProps) {
               ) : (
                 <Plus className="h-3.5 w-3.5" />
               )}
-              {createKey.isPending ? "Creating…" : "Create Key"}
+              {createKey.isPending ? "Creating…" : isLimitReached ? "Limit Reached — Upgrade Plan" : "Create Key"}
             </Button>
             <Button
               type="button"
@@ -740,12 +792,24 @@ export default function ApiKeysPage() {
   const projectId = currentProject?.id ?? null;
 
   const { data: keys, isLoading } = useApiKeys(projectId);
+  const { data: user } = useMe();
+  const { data: subData } = useSubscription();
+  const { data: plansData } = usePlans();
+
   const [showCreate, setShowCreate] = useState(false);
   const [credential, setCredential] = useState<
     ApiKeyCreated | ApiKeyRotated | null
   >(null);
   const [filter, setFilter] = useState<"all" | "active" | "revoked">("all");
   const [envFilter, setEnvFilter] = useState<"all" | "live" | "test">("all");
+
+  const activePlanList = Array.isArray(plansData) ? plansData : (plansData as any)?.data ?? [];
+  const userPlanId = subData?.plan?.id || subData?.subscription?.planId || (user as any)?.planId || "free";
+  const activePlan = activePlanList.find((p: any) => p.id === userPlanId) ||
+                     activePlanList.find((p: any) => p.id === "free") ||
+                     { apiKeysPerProjectLimit: 1, name: "Free" };
+
+  const maxApiKeysLimit = activePlan?.apiKeysPerProjectLimit ?? 1;
 
   const filtered = useMemo(() => {
     if (!keys) return [];
@@ -759,6 +823,7 @@ export default function ApiKeysPage() {
   const activeCount = keys?.filter((k) => k.status === "active").length ?? 0;
   const revokedCount = keys?.filter((k) => k.status === "revoked").length ?? 0;
   const totalRequests = keys?.reduce((s, k) => s + k.totalRequestCount, 0) ?? 0;
+  const isLimitReached = activeCount >= maxApiKeysLimit;
 
   if (!projectId) {
     return (
@@ -775,6 +840,7 @@ export default function ApiKeysPage() {
       {showCreate && (
         <CreateKeyForm
           projectId={projectId}
+          activeCount={activeCount}
           onClose={() => setShowCreate(false)}
           onCreated={(data) => {
             setShowCreate(false);
@@ -807,7 +873,7 @@ export default function ApiKeysPage() {
             id="create-api-key-btn"
             size="sm"
             onClick={() => setShowCreate(true)}
-            className="gap-1.5"
+            className="gap-1.5 font-semibold"
           >
             <Plus className="h-3.5 w-3.5" />
             New Key
@@ -815,6 +881,39 @@ export default function ApiKeysPage() {
         </div>
 
         <div className="flex flex-col gap-5 p-6">
+          {/* ── API Key Limit Reached Banner ─────────── */}
+          {isLimitReached && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3 shadow-sm">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400 shrink-0 mt-0.5">
+                    <AlertTriangle className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <h4 className="font-bold text-amber-300 text-sm">
+                      API Key Limit Reached ({activeCount} / {maxApiKeysLimit} Active Keys Used)
+                    </h4>
+                    <p className="text-amber-200/90 leading-relaxed max-w-2xl">
+                      Your current plan (<strong className="text-white font-semibold">{activePlan?.name || "Free"}</strong>) allows up to{" "}
+                      <strong className="text-white font-semibold">{maxApiKeysLimit} active API key{maxApiKeysLimit === 1 ? "" : "s"}</strong> per project. Upgrade your plan to generate additional API keys and secrets.
+                    </p>
+                  </div>
+                </div>
+
+                <Link href="/pricing" className="shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="bg-orange-500 hover:bg-orange-400 text-white font-bold text-xs flex items-center gap-1.5 shadow-md px-4"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Upgrade Plan
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          )}
+
           {/* ── Stats ────────────────────────────────── */}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
@@ -837,10 +936,10 @@ export default function ApiKeysPage() {
                 color: "text-blue-400",
               },
               {
-                label: "Free Tier Limit",
-                value: "5 keys",
-                icon: <Key className="h-4 w-4 text-muted-foreground" />,
-                color: "text-muted-foreground",
+                label: `${activePlan?.name || "Free"} Plan Limit`,
+                value: `${maxApiKeysLimit} key${maxApiKeysLimit === 1 ? "" : "s"}/proj`,
+                icon: <Key className="h-4 w-4 text-amber-400" />,
+                color: "text-amber-400",
               },
             ].map(({ label, value, icon, color }) => (
               <Card key={label} className="py-0">

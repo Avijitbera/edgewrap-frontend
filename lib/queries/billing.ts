@@ -42,7 +42,7 @@ export interface Subscription {
   id: string;
   userId: string;
   planId: string;
-  status: "active" | "trialing" | "past_due" | "canceled" | "incomplete" | "unpaid" | "paused";
+  status: "active" | "queued" | "trialing" | "past_due" | "canceled" | "incomplete" | "unpaid" | "paused";
   billingCycle: "monthly" | "yearly";
   currentPeriodStart: string;
   currentPeriodEnd: string;
@@ -119,12 +119,20 @@ export function usePlans() {
 }
 
 export function useSubscription() {
-  return useQuery<{ subscription: Subscription | null; plan: Plan | null }>({
+  return useQuery<{
+    subscription: Subscription | null;
+    plan: Plan | null;
+    queuedSubscription?: Subscription | null;
+    queuedPlan?: Plan | null;
+  }>({
     queryKey: ["billing-subscription"],
     queryFn: () =>
-      apiFetch<{ subscription: Subscription | null; plan: Plan | null }>(
-        "/billing/subscription"
-      ),
+      apiFetch<{
+        subscription: Subscription | null;
+        plan: Plan | null;
+        queuedSubscription?: Subscription | null;
+        queuedPlan?: Plan | null;
+      }>("/billing/subscription"),
   });
 }
 
@@ -157,7 +165,7 @@ export function useCheckout() {
       cancelUrl: string;
       provider?: "stripe" | "polar";
     }) =>
-      apiFetch<{ checkoutUrl: string; sessionId: string }>("/billing/checkout", {
+      apiFetch<{ checkoutUrl: string; sessionId: string; successUrl?: string }>("/billing/checkout", {
         method: "POST",
         body,
       }),
@@ -181,5 +189,15 @@ export function useCancelSubscription() {
         method: "POST",
         body,
       }),
+  });
+}
+
+export function useConfirmCheckout() {
+  return useMutation({
+    mutationFn: (body: { checkoutId: string }) =>
+      apiFetch<{ activated: boolean; message: string; planId: string }>(
+        "/billing/checkout/confirm",
+        { method: "POST", body }
+      ),
   });
 }

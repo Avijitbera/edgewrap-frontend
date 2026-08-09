@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useLogin } from "@/lib/queries/auth";
 import { useQueryClient } from "@tanstack/react-query";
-import { BASE_URL } from "@/lib/api";
+import { BASE_URL, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,6 +64,13 @@ export function LoginForm() {
         .catch(() => []);
       router.push((projects as unknown[]).length === 0 ? "/onboarding" : "/dashboard");
     } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        if (err.status === 403 || err.data?.emailVerified === false || err.message.toLowerCase().includes("verify")) {
+          const targetEmail = err.data?.email || email;
+          router.push(`/verify-email${targetEmail ? `?email=${encodeURIComponent(targetEmail)}` : ""}`);
+          return;
+        }
+      }
       setError(err instanceof Error ? err.message : "Login failed");
     }
   }

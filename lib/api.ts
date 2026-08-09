@@ -23,7 +23,8 @@ type RequestOptions = {
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
-    message: string
+    message: string,
+    public readonly data?: any
   ) {
     super(message);
     this.name = "ApiError";
@@ -64,7 +65,7 @@ export async function apiFetch<T>(
     const message =
       (data as { error?: string }).error ??
       `Request failed with status ${res.status}`;
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, data);
   }
 
   if (data && typeof data === "object" && "data" in data) {

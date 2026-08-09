@@ -49,6 +49,7 @@ import {
   useUsage,
   useInvoices,
   useBillingPortal,
+  usePlans,
   type Invoice,
 } from "@/lib/queries/billing";
 import { useWafStats } from "@/lib/queries/waf";
@@ -339,6 +340,7 @@ export default function OverviewPage() {
   const { data: projects } = useProjects();
   const { data: subData, isLoading: subLoading } = useSubscription();
   const { data: usage, isLoading: usageLoading } = useUsage();
+  const { data: plansData } = usePlans();
   const { data: invoices, isLoading: invoicesLoading } = useInvoices();
   const { data: wafStats, isLoading: wafStatsLoading } = useWafStats(projectId, 14);
   const { data: analyticsSummary, isLoading: analyticsLoading } = useAnalyticsSummary(projectId, "30d");
@@ -346,7 +348,12 @@ export default function OverviewPage() {
   const billingPortal = useBillingPortal();
 
   const subscription = subData?.subscription ?? null;
-  const plan = subData?.plan ?? null;
+  const activePlanList = Array.isArray(plansData) ? plansData : (plansData as any)?.data ?? [];
+  const currentPlanId = subData?.plan?.id || subData?.subscription?.planId || "free";
+  const plan = subData?.plan ||
+               activePlanList.find((p: any) => p.id === currentPlanId) ||
+               activePlanList.find((p: any) => p.id === "free") ||
+               null;
 
   const totals = useMemo(() => {
     const billingMatch = projectId && usage?.projects
@@ -585,17 +592,17 @@ export default function OverviewPage() {
                     <Separator className="opacity-50" />
                     <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
                       <div className="flex flex-col gap-1">
-                        <p className="text-xs font-medium text-muted-foreground">Total Requests</p>
+                        <p className="text-xs font-medium text-muted-foreground">Monthly Requests</p>
                         <UsageBar
                           used={billingTotals?.totalRequests ?? 0}
-                          limit={plan ? plan.requestsPerMonthLimit : freeLimit}
+                          limit={plan?.requestsPerMonthLimit ?? freeLimit}
                         />
                       </div>
                       <div className="flex flex-col gap-1">
                         <p className="text-xs font-medium text-muted-foreground">Bandwidth</p>
                         <UsageBar
                           used={(billingTotals?.totalBandwidthBytes ?? 0) / (1024 * 1024 * 1024)}
-                          limit={plan ? plan.bandwidthGbLimit : 1}
+                          limit={plan?.bandwidthGbLimit ?? 5}
                           suffix=" GB"
                         />
                       </div>
@@ -603,7 +610,7 @@ export default function OverviewPage() {
                         <p className="text-xs font-medium text-muted-foreground">AI Calls</p>
                         <UsageBar
                           used={billingTotals?.aiTotalCalls ?? 0}
-                          limit={plan ? (plan.id === "pro" ? 50000 : plan.id === "team" ? 250000 : plan.id === "enterprise" || plan.id.startsWith("enterprise_") ? 9999999 : null) : 0}
+                          limit={plan?.aiWafEnabled ? (plan.requestsPerMonthLimit ? Math.floor(plan.requestsPerMonthLimit * 0.1) : 50000) : 0}
                         />
                       </div>
                       <div className="flex flex-col gap-1">
@@ -790,11 +797,35 @@ export default function OverviewPage() {
                       </span>
                       <span className="mb-1 text-xs text-muted-foreground">/ month</span>
                     </div>
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                      <p className="text-sm font-semibold">{plan.name}</p>
+                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-semibold">{plan.name}</p>
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          {plan.requestsPerSecondLimit ? `${plan.requestsPerSecondLimit} RPS` : ""}
+                        </span>
+                      </div>
                       {plan.description && (
-                        <p className="mt-1 text-xs text-muted-foreground">{plan.description}</p>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{plan.description}</p>
                       )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-md border bg-muted/30 p-2">
+                        <span className="text-[10px] text-muted-foreground block">Monthly Req</span>
+                        <span className="font-semibold font-mono">{formatNumber(plan.requestsPerMonthLimit)}</span>
+                      </div>
+                      <div className="rounded-md border bg-muted/30 p-2">
+                        <span className="text-[10px] text-muted-foreground block">Bandwidth</span>
+                        <span className="font-semibold font-mono">{plan.bandwidthGbLimit} GB</span>
+                      </div>
+                      <div className="rounded-md border bg-muted/30 p-2">
+                        <span className="text-[10px] text-muted-foreground block">Max Projects</span>
+                        <span className="font-semibold font-mono">{plan.projectsLimit}</span>
+                      </div>
+                      <div className="rounded-md border bg-muted/30 p-2">
+                        <span className="text-[10px] text-muted-foreground block">Keys / Proj</span>
+                        <span className="font-semibold font-mono">{plan.apiKeysPerProjectLimit}</span>
+                      </div>
                     </div>
                     {subscription && (
                       <div className="flex flex-col gap-2 text-xs">
