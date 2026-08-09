@@ -2,14 +2,12 @@
 
 import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { setToken } from "@/lib/api";
 import { Loader2 } from "lucide-react";
 
 function CallbackHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const qc = useQueryClient();
 
   useEffect(() => {
     const token = searchParams.get("token");
@@ -19,28 +17,9 @@ function CallbackHandler() {
     }
 
     setToken(token);
-
-    // Fetch projects to determine where to redirect (dashboard vs onboarding)
-    qc.fetchQuery({
-      queryKey: ["projects"],
-      queryFn: async () => {
-        const { apiFetch } = await import("@/lib/api");
-        const res = await apiFetch<any>("/projects");
-        return Array.isArray(res) ? res : res?.data ?? [];
-      },
-    })
-      .then((projects) => {
-        if (Array.isArray(projects) && projects.length > 0) {
-          router.replace("/dashboard");
-        } else {
-          router.replace("/onboarding");
-        }
-      })
-      .catch(() => {
-        // Fallback in case of verification fetch error
-        router.replace("/dashboard");
-      });
-  }, [router, searchParams, qc]);
+    // OAuth users are always verified — go straight to dashboard
+    router.replace("/dashboard");
+  }, [router, searchParams]);
 
   return (
     <div className="flex flex-col items-center gap-4">
