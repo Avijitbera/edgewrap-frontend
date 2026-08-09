@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useLogin } from "@/lib/queries/auth";
@@ -29,15 +29,21 @@ const FEATURES = [
   { icon: Lock, text: "Secret Shield & Bot Detection" },
 ];
 
-export function LoginForm() {
+export function LoginFormInner() {
   const router = useRouter();
   const qc = useQueryClient();
   const login = useLogin();
+  const searchParams = useSearchParams();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const urlError = searchParams.get("error");
+    if (urlError) setError(urlError);
+  }, [searchParams]);
 
   function handleGoogleLogin() {
     window.location.href = `${BASE_URL}/v1/auth/google`;
@@ -291,5 +297,13 @@ export function LoginForm() {
         </div>
       </div>
     </div>
+  );
+}
+
+export function LoginForm() {
+  return (
+    <Suspense fallback={null}>
+      <LoginFormInner />
+    </Suspense>
   );
 }
